@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eventrelay-config
+  namespace: eventrelay
+data:
+  POSTGRES_USER: "eventrelay"
+  POSTGRES_DB: "eventrelay"
+  REDIS_ADDR: "redis:6379"
+  KAFKA_BROKERS: "kafka:29092"
+  KAFKA_TOPIC: "eventrelay.events"
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""
+  RATE_LIMIT_RPS: "1000"
+  RATE_LIMIT_BURST: "2000"
+  SUBSCRIBER_CACHE_ENABLED: "true"
+  SUBSCRIBER_INFLIGHT_CAP: "16"
+  WORKER_CONCURRENCY: "16"
+  OUTBOX_POLL_INTERVAL: "100ms"
+  DELIVERY_POLL_INTERVAL: "100ms"
+  MAX_ATTEMPTS: "5"
+  BASE_BACKOFF: "1s"
+  MAX_BACKOFF: "60s"
+  WEBHOOK_TIMEOUT: "5s"
+  LEASE_TTL: "30s"
+  SECRET_ROTATION_GRACE: "24h"

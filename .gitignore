@@ -1,0 +1,29 @@
+# Binaries and test artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+bin/
+dist/
+
+# Environment and local secrets
+.env
+.env.*
+!.env.example
+
+# Terraform local cache & state
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

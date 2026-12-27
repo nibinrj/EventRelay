@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: eventrelay
+  labels:
+    app: worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "9102"
+    spec:
+      containers:
+        - name: worker
+          image: eventrelay/worker:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9102
+              name: metrics
+          env:
+            - name: METRICS_ADDR
+              value: ":9102"
+            - name: INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          envFrom:
+            - configMapRef:
+                name: eventrelay-config
+            - secretRef:
+                name: eventrelay-secrets
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 9102
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9102
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker
+  namespace: eventrelay
+spec:
+  selector:
+    app: worker
+  ports:
+    - port: 9102
+      targetPort: 9102
+      name: metrics

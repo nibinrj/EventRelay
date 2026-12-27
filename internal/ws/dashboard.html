@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EventRelay — Live Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-elev: #111827;
+      --bg-card: #151e30;
+      --bg-input: #0d1424;
+      --border: #24324a;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --blue: #38bdf8;
+      --blue-bg: rgba(56, 189, 248, 0.14);
+      --purple: #a855f7;
+      --purple-bg: rgba(168, 85, 247, 0.14);
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: radial-gradient(circle at top right, #172544 0%, var(--bg) 42%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 17, 32, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .brand span { color: var(--text-muted); font-weight: 400; font-size: 13px; margin-left: 6px; }
+
+    .auth-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      max-width: 680px;
+      min-width: 280px;
+    }
+
+    input, textarea, select {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 8px 11px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    .auth-bar input {
+      flex: 1;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    button {
+      background: var(--accent);
+      color: #04121f;
+      border: none;
+      border-radius: 7px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.secondary {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #1e293b; }
+
+    button.danger {
+      background: var(--red-bg);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+    button.danger:hover { background: rgba(239, 68, 68, 0.25); }
+
+    button.small { padding: 4px 10px; font-size: 12px; }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+    }
+    .conn-pill.connected {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.4);
+      background: var(--green-bg);
+    }
+    .conn-pill.error {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.4);
+      background: var(--red-bg);
+    }
+    .conn-indicator {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .notice {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+    .notice.show { display: flex; }
+    .notice.error { border-color: rgba(239, 68, 68, 0.45); background: var(--red-bg); color: #fecaca; }
+    .notice.success { border-color: rgba(34, 197, 94, 0.45); background: var(--green-bg); color: #bbf7d0; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .stat-value {
+      font-size: 26px;
+      font-weight: 700;
+      font-family: var(--mono);
+      letter-spacing: -0.02em;
+    }
+    .stat-value.green { color: var(--green); }
+    .stat-value.amber { color: var(--amber); }
+    .stat-value.red { color: var(--red); }
+    .stat-value.blue { color: var(--blue); }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(17, 24, 39, 0.5);
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-body { padding: 14px 16px; }
+
+    .stream-list {
+      max-height: 430px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .stream-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 4px;
+      font-size: 12px;
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .stream-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stream-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .stream-error {
+      color: #fca5a5;
+      font-family: var(--mono);
+      font-size: 11px;
+      word-break: break-word;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge.delivered { background: var(--green-bg); color: #86efac; }
+    .badge.retrying, .badge.retry { background: var(--amber-bg); color: #fcd34d; }
+    .badge.dead { background: var(--red-bg); color: #fca5a5; }
+    .badge.queued { background: var(--blue-bg); color: #7dd3fc; }
+    .badge.replayed { background: var(--purple-bg); color: #d8b4fe; }
+    .badge.inactive { background: rgba(100, 116, 139, 0.2); color: var(--text-muted); }
+
+    .form-grid {
+      display: grid;
+      gap: 10px;
+    }
+    .form-row {
+      display: grid;
+      gap: 5px;
+    }
+    .form-row label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .form-row textarea {
+      font-family: var(--mono);
+      font-size: 12px;
+      min-height: 110px;
+      resize: vertical;
+    }
+    .form-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th {
+      text-align: left;
+      padding: 8px 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(36, 50, 74, 0.6);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    .mono { font-family: var(--mono); }
+    .truncate {
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .empty {
+      color: var(--text-dim);
+      font-size: 13px;
+      text-align: center;
+      padding: 26px 12px;
+    }
+    .result-box {
+      margin-top: 8px;
+      padding: 9px 11px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: none;
+    }
+    .result-box.show { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        EventRelay <span>Live Control Plane</span>
+      </div>
+      <div class="auth-bar">
+        <input id="jwtInput" type="password" placeholder="Paste tenant JWT token (Bearer)..." autocomplete="off" />
+        <button id="connectBtn">Connect</button>
+        <button id="disconnectBtn" class="secondary" disabled>Disconnect</button>
+      </div>
+      <div id="connPill" class="conn-pill">
+        <span class="conn-indicator"></span>
+        <span id="connText">Disconnected</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="notice" class="notice">
+      <span id="noticeText"></span>
+      <button class="secondary small" id="noticeClose">Dismiss</button>
+    </div>
+
+    <section class="stats-grid" id="statsGrid">
+      <div class="stat-card"><div class="stat-label">Events Total</div><div class="stat-value blue" id="stEvents">—</div></div>
+      <div class="stat-card"><div class="stat-label">Outbox Pending</div><div class="stat-value amber" id="stOutbox">—</div></div>
+      <div class="stat-card"><div class="stat-label">Deliveries Pending</div><div class="stat-value amber" id="stPending">—</div></div>
+      <div class="stat-card"><div class="stat-label">In Flight</div><div class="stat-value blue" id="stInFlight">—</div></div>
+      <div class="stat-card"><div class="stat-label">Delivered</div><div class="stat-value green" id="stDelivered">—</div></div>
+      <div class="stat-card"><div class="stat-label">Dead / DLQ</div><div class="stat-value red" id="stDLQ">—</div></div>
+      <div class="stat-card"><div class="stat-label">Active Subs</div><div class="stat-value" id="stSubs">—</div></div>
+    </section>
+
+    <section class="workspace-grid">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Live Delivery Status Stream <span id="streamCount" class="badge queued">0</span></div>
+          <div style="display:flex; gap:8px;">
+            <select id="streamFilter">
+              <option value="all">All statuses</option>
+              <option value="delivered">Delivered</option>
+              <option value="retrying">Retrying</option>
+              <option value="dead">Dead</option>
+              <option value="queued">Queued</option>
+            </select>
+            <button class="secondary small" id="clearStreamBtn">Clear</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="stream-list" id="streamList">
+            <div class="empty">Paste a tenant JWT and click <strong>Connect</strong> to stream live events over WebSocket.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Quick Send Event</div>
+          <button class="secondary small" id="genIdemBtn">New Idempotency Key</button>
+        </div>
+        <div class="card-body">
+          <form id="sendEventForm" class="form-grid">
+            <div class="form-row">
+              <label for="eventType">Event Type</label>
+              <input id="eventType" type="text" value="order.created" placeholder="order.created" required />
+            </div>
+            <div class="form-row">
+              <label for="idemKey">Idempotency-Key (optional)</label>
+              <input id="idemKey" type="text" placeholder="e.g. ord_12345_v1" />
+            </div>
+            <div class="form-row">
+              <label for="eventPayload">Payload (JSON)</label>
+              <textarea id="eventPayload">{
+  "order_id": "ord_1001",
+  "amount": 49.99,
+  "currency": "USD"
+}</textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" id="sendEventBtn">POST /events</button>
+              <button type="button" class="secondary" id="refreshAllBtn">Refresh Data</button>
+            </div>
+          </form>
+          <div id="sendResult" class="result-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Subscribers</div>
+          <button class="secondary small" id="refreshSubsBtn">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>URL</th>
+                <th>Patterns</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="subsBody">
+              <tr><td colspan="4" class="empty">Not loaded</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Dead-Letter Queue (DLQ)</div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label style="font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="includeReplayed" /> Show replayed
+            </label>
+            <button class="danger small" id="replayAllBtn">Replay All</button>
+            <button class="secondary small" id="refreshDlqBtn">Refresh</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Delivery</th>
+                <th>Error</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="dlqBody">
+              <tr><td colspan="5" class="empty">Not loaded</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const MAX_STREAM_ITEMS = 150;
+      const STORAGE_KEY = "eventrelay_dashboard_jwt";
+
+      const jwtInput = document.getElementById("jwtInput");
+      const connectBtn = document.getElementById("connectBtn");
+      const disconnectBtn = document.getElementById("disconnectBtn");
+      const connPill = document.getElementById("connPill");
+      const connText = document.getElementById("connText");
+      const notice = document.getElementById("notice");
+      const noticeText = document.getElementById("noticeText");
+      const noticeClose = document.getElementById("noticeClose");
+      const streamList = document.getElementById("streamList");
+      const streamCount = document.getElementById("streamCount");
+      const streamFilter = document.getElementById("streamFilter");
+      const clearStreamBtn = document.getElementById("clearStreamBtn");
+      const sendEventForm = document.getElementById("sendEventForm");
+      const sendResult = document.getElementById("sendResult");
+      const includeReplayed = document.getElementById("includeReplayed");
+
+      let ws = null;
+      let pollTimer = null;
+      let refreshTimer = null;
+      let events = [];
+
+      function scheduleRefresh() {
+        if (refreshTimer) return;
+        refreshTimer = setTimeout(() => {
+          refreshTimer = null;
+          loadStats();
+          loadDLQ();
+        }, 750);
+      }
+
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) jwtInput.value = saved;
+
+      function showNotice(msg, type = "error") {
+        notice.className = "notice show " + type;
+        noticeText.textContent = msg;
+      }
+      function hideNotice() {
+        notice.className = "notice";
+      }
+      noticeClose.addEventListener("click", hideNotice);
+
+      function getToken() {
+        return jwtInput.value.trim();
+      }
+
+      function setConnState(state, label) {
+        connPill.className = "conn-pill" + (state === "connected" ? " connected" : state === "error" ? " error" : "");
+        connText.textContent = label;
+        connectBtn.disabled = state === "connected";
+        disconnectBtn.disabled = state !== "connected";
+      }
+
+      async function apiFetch(path, options = {}) {
+        const token = getToken();
+        if (!token) throw new Error("JWT token is required");
+        const headers = Object.assign({
+          "Authorization": "Bearer " + token,
+          "Content-Type": "application/json"
+        }, options.headers || {});
+        const res = await fetch(path, Object.assign({}, options, { headers }));
+        const text = await res.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+        if (!res.ok) {
+          const msg = (data && data.error) ? data.error : ("HTTP " + res.status);
+          throw new Error(msg);
+        }
+        return { status: res.status, headers: res.headers, data };
+      }
+
+      function normalizeBadge(ev) {
+        const t = (ev.type || "").toLowerCase();
+        const s = (ev.status || "").toLowerCase();
+        if (s === "delivered" || t === "delivery_succeeded") return { cls: "delivered", label: "delivered" };
+        if (s === "retrying" || s === "retry" || t === "delivery_retry") return { cls: "retrying", label: "retrying" };
+        if (s === "dead" || t === "delivery_dead") return { cls: "dead", label: "dead" };
+        if (t === "dlq_replayed" || s === "replayed") return { cls: "replayed", label: "replayed" };
+        return { cls: "queued", label: s || "queued" };
+      }
+
+      function renderStream() {
+        const filter = streamFilter.value;
+        const visible = events.filter(ev => filter === "all" || normalizeBadge(ev).label === filter);
+        streamCount.textContent = String(visible.length);
+        if (visible.length === 0) {
+          streamList.innerHTML = '<div class="empty">No matching live events yet.</div>';
+          return;
+        }
+        streamList.innerHTML = "";
+        for (const ev of visible) {
+          const b = normalizeBadge(ev);
+          const item = document.createElement("div");
+          item.className = "stream-item";
+
+          const top = document.createElement("div");
+          top.className = "stream-top";
+
+          const left = document.createElement("div");
+          left.style.display = "flex";
+          left.style.alignItems = "center";
+          left.style.gap = "8px";
+
+          const badge = document.createElement("span");
+          badge.className = "badge " + b.cls;
+          badge.textContent = b.label;
+          left.appendChild(badge);
+
+          const typeEl = document.createElement("strong");
+          typeEl.className = "mono";
+          typeEl.textContent = ev.type || "status_event";
+          left.appendChild(typeEl);
+          top.appendChild(left);
+
+          const ts = document.createElement("span");
+          ts.className = "mono";
+          ts.style.color = "var(--text-dim)";
+          ts.style.fontSize = "11px";
+          ts.textContent = ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString() : "";
+          top.appendChild(ts);
+
+          item.appendChild(top);
+
+          const meta = document.createElement("div");
+          meta.className = "stream-meta";
+          const parts = [];
+          if (ev.event_id) parts.push("event=" + shortID(ev.event_id));
+          if (ev.delivery_id) parts.push("deliv=" + shortID(ev.delivery_id));
+          if (ev.subscriber_id) parts.push("sub=" + shortID(ev.subscriber_id));
+          if (ev.attempt) parts.push("attempt=" + ev.attempt);
+          if (ev.status_code) parts.push("http=" + ev.status_code);
+          if (ev.latency_ms) parts.push(ev.latency_ms + "ms");
+          meta.textContent = parts.join("  •  ");
+          item.appendChild(meta);
+
+          if (ev.error) {
+            const errEl = document.createElement("div");
+            errEl.className = "stream-error";
+            errEl.textContent = ev.error;
+            item.appendChild(errEl);
+          }
+
+          streamList.appendChild(item);
+        }
+      }
+
+      function shortID(id) {
+        if (!id) return "";
+        return id.length > 12 ? id.slice(0, 8) + "…" : id;
+      }
+
+      function pushStreamEvent(ev) {
+        events.unshift(ev);
+        if (events.length > MAX_STREAM_ITEMS) events.length = MAX_STREAM_ITEMS;
+        renderStream();
+      }
+
+      async function loadStats() {
+        try {
+          const { data } = await apiFetch("/stats");
+          document.getElementById("stEvents").textContent = data.events_total ?? 0;
+          document.getElementById("stOutbox").textContent = (data.outbox_pending ?? 0) + (data.outbox_processing ?? 0);
+          document.getElementById("stPending").textContent = data.deliveries_pending ?? 0;
+          document.getElementById("stInFlight").textContent = data.deliveries_in_flight ?? 0;
+          document.getElementById("stDelivered").textContent = data.deliveries_delivered ?? 0;
+          document.getElementById("stDLQ").textContent = data.dlq_unreplayed ?? 0;
+          document.getElementById("stSubs").textContent = data.active_subscribers ?? 0;
+        } catch (err) {
+          showNotice("Stats error: " + err.message, "error");
+        }
+      }
+
+      async function loadSubscribers() {
+        const body = document.getElementById("subsBody");
+        try {
+          const { data } = await apiFetch("/subscribers");
+          const list = Array.isArray(data) ? data : (data.subscribers || []);
+          if (list.length === 0) {
+            body.innerHTML = '<tr><td colspan="4" class="empty">No subscribers registered.</td></tr>';
+            return;
+          }
+          body.innerHTML = "";
+          for (const sub of list) {
+            const tr = document.createElement("tr");
+
+            const tdName = document.createElement("td");
+            tdName.textContent = sub.name;
+            tr.appendChild(tdName);
+
+            const tdUrl = document.createElement("td");
+            tdUrl.className = "mono truncate";
+            tdUrl.title = sub.url;
+            tdUrl.textContent = sub.url;
+            tr.appendChild(tdUrl);
+
+            const tdPat = document.createElement("td");
+            tdPat.className = "mono";
+            tdPat.textContent = (sub.event_patterns || []).join(", ");
+            tr.appendChild(tdPat);
+
+            const tdActive = document.createElement("td");
+            const b = document.createElement("span");
+            b.className = "badge " + (sub.active ? "delivered" : "inactive");
+            b.textContent = sub.active ? "active" : "paused";
+            tdActive.appendChild(b);
+            tr.appendChild(tdActive);
+
+            body.appendChild(tr);
+          }
+        } catch (err) {
+          body.innerHTML = '<tr><td colspan="4" class="empty">Error: ' + escapeHtml(err.message) + '</td></tr>';
+        }
+      }
+
+      async function loadDLQ() {
+        const body = document.getElementById("dlqBody");
+        try {
+          const q = includeReplayed.checked ? "?include_replayed=true" : "";
+          const { data } = await apiFetch("/dlq" + q);
+          const list = Array.isArray(data) ? data : (data.dead_letters || []);
+          if (list.length === 0) {
+            body.innerHTML = '<tr><td colspan="5" class="empty">Dead-letter queue is empty.</td></tr>';
+            return;
+          }
+          body.innerHTML = "";
+          for (const dl of list) {
+            const tr = document.createElement("tr");
+
+            const tdReason = document.createElement("td");
+            tdReason.textContent = dl.reason;
+            tr.appendChild(tdReason);
+
+            const tdStatus = document.createElement("td");
+            tdStatus.className = "mono";
+            tdStatus.textContent = dl.last_status_code != null ? String(dl.last_status_code) : "—";
+            tr.appendChild(tdStatus);
+
+            const tdDeliv = document.createElement("td");
+            tdDeliv.className = "mono";
+            tdDeliv.title = dl.delivery_id;
+            tdDeliv.textContent = shortID(dl.delivery_id);
+            tr.appendChild(tdDeliv);
+
+            const tdErr = document.createElement("td");
+            tdErr.className = "mono truncate";
+            tdErr.title = dl.last_error || "";
+            tdErr.textContent = dl.last_error || "—";
+            tr.appendChild(tdErr);
+
+            const tdAct = document.createElement("td");
+            if (dl.replayed_at) {
+              const b = document.createElement("span");
+              b.className = "badge replayed";
+              b.textContent = "replayed";
+              tdAct.appendChild(b);
+            } else {
+              const btn = document.createElement("button");
+              btn.className = "small";
+              btn.textContent = "Replay";
+              btn.addEventListener("click", () => replayOne(dl.id, btn));
+              tdAct.appendChild(btn);
+            }
+            tr.appendChild(tdAct);
+
+            body.appendChild(tr);
+          }
+        } catch (err) {
+          body.innerHTML = '<tr><td colspan="5" class="empty">Error: ' + escapeHtml(err.message) + '</td></tr>';
+        }
+      }
+
+      async function replayOne(id, btn) {
+        btn.disabled = true;
+        try {
+          await apiFetch("/dlq/" + encodeURIComponent(id) + "/replay", { method: "POST" });
+          showNotice("DLQ entry replayed.", "success");
+          await Promise.all([loadDLQ(), loadStats()]);
+        } catch (err) {
+          btn.disabled = false;
+          showNotice("Replay failed: " + err.message, "error");
+        }
+      }
+
+      async function replayAll() {
+        try {
+          const { data } = await apiFetch("/dlq/replay-all", { method: "POST" });
+          showNotice("Replayed " + (data.replayed ?? 0) + " dead-letter entries.", "success");
+          await Promise.all([loadDLQ(), loadStats()]);
+        } catch (err) {
+          showNotice("Replay all failed: " + err.message, "error");
+        }
+      }
+
+      function refreshAll() {
+        if (!getToken()) return;
+        loadStats();
+        loadSubscribers();
+        loadDLQ();
+      }
+
+      function connectWS() {
+        const token = getToken();
+        if (!token) {
+          showNotice("Please paste a valid tenant JWT first.", "error");
+          return;
+        }
+        hideNotice();
+        localStorage.setItem(STORAGE_KEY, token);
+        disconnectWS();
+
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        const url = proto + "//" + location.host + "/ws?token=" + encodeURIComponent(token);
+        setConnState("connecting", "Connecting…");
+        ws = new WebSocket(url);
+
+        ws.onopen = () => {
+          setConnState("connected", "Live");
+          refreshAll();
+          if (pollTimer) clearInterval(pollTimer);
+          pollTimer = setInterval(loadStats, 3000);
+        };
+
+        ws.onmessage = (msg) => {
+          try {
+            const ev = JSON.parse(msg.data);
+            pushStreamEvent(ev);
+          } catch {
+            pushStreamEvent({ type: "raw", status: "queued", error: msg.data, timestamp: new Date().toISOString() });
+          }
+          scheduleRefresh();
+        };
+
+        ws.onerror = () => {
+          setConnState("error", "Error");
+          showNotice("WebSocket connection error. Verify your JWT token is valid.", "error");
+        };
+
+        ws.onclose = () => {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+          if (connPill.classList.contains("connected")) {
+            setConnState("disconnected", "Disconnected");
+          } else {
+            connectBtn.disabled = false;
+            disconnectBtn.disabled = true;
+          }
+        };
+      }
+
+      function disconnectWS() {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+        if (ws) {
+          const old = ws;
+          ws = null;
+          old.close();
+        }
+        setConnState("disconnected", "Disconnected");
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      connectBtn.addEventListener("click", connectWS);
+      disconnectBtn.addEventListener("click", disconnectWS);
+      streamFilter.addEventListener("change", renderStream);
+      clearStreamBtn.addEventListener("click", () => { events = []; renderStream(); });
+      document.getElementById("refreshAllBtn").addEventListener("click", refreshAll);
+      document.getElementById("refreshSubsBtn").addEventListener("click", loadSubscribers);
+      document.getElementById("refreshDlqBtn").addEventListener("click", loadDLQ);
+      document.getElementById("replayAllBtn").addEventListener("click", replayAll);
+      includeReplayed.addEventListener("change", loadDLQ);
+      document.getElementById("genIdemBtn").addEventListener("click", () => {
+        const rand = Math.random().toString(36).slice(2, 10);
+        document.getElementById("idemKey").value = "idem_" + Date.now() + "_" + rand;
+      });
+
+      sendEventForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        sendResult.className = "result-box";
+        let payload;
+        try {
+          payload = JSON.parse(document.getElementById("eventPayload").value);
+        } catch (err) {
+          showNotice("Invalid JSON payload: " + err.message, "error");
+          return;
+        }
+        const headers = {};
+        const idemKey = document.getElementById("idemKey").value.trim();
+        if (idemKey) headers["Idempotency-Key"] = idemKey;
+        try {
+          const { status, headers: resHeaders, data } = await apiFetch("/events", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              event_type: document.getElementById("eventType").value.trim(),
+              payload
+            })
+          });
+          const replayed = resHeaders.get("Idempotent-Replayed") === "true";
+          sendResult.className = "result-box show";
+          sendResult.textContent = "HTTP " + status + (replayed ? " (Idempotent-Replayed: true)" : "") + "\n" + JSON.stringify(data, null, 2);
+          showNotice(replayed ? "Event replayed idempotently." : "Event accepted and queued.", "success");
+          loadStats();
+        } catch (err) {
+          sendResult.className = "result-box show";
+          sendResult.textContent = "Error: " + err.message;
+          showNotice("Send event failed: " + err.message, "error");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

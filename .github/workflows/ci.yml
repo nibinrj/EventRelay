@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-vet:
+    name: Lint & Vet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted files:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: Run go vet
+        run: go vet ./...
+      - name: Build all binaries
+        run: |
+          for target in api publisher worker cli mockreceiver; do
+            go build -o /tmp/eventrelay-${target} ./cmd/${target}
+          done
+
+  test:
+    name: Unit & Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Run unit tests with race detector
+        run: go test -race -count=1 ./internal/... ./cmd/...
+      - name: Run testcontainers integration tests with race detector
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "false"
+        run: go test -race -tags=integration -count=1 -timeout=10m ./tests/...
+
+  docker-build:
+    name: Docker Build (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [api, publisher, worker, cli, mockreceiver]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image for ${{ matrix.target }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          load: false
+          build-args: |
+            TARGET=${{ matrix.target }}
+          tags: eventrelay/${{ matrix.target }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  terraform:
+    name: Terraform Validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Terraform fmt check
+        run: terraform fmt -check -recursive
+      - name: Terraform init (backend=false)
+        run: terraform init -backend=false
+      - name: Terraform validate
+        run: terraform validate
+
+  k8s-validate:
+    name: Kubernetes Manifest Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyYAML
+        run: pip install pyyaml
+      - name: Validate YAML syntax and required fields
+        run: |
+          python - <<'EOF'
+          import glob, sys, yaml
+          paths = sorted(glob.glob("deploy/kind/**/*.yaml", recursive=True))
+          if not paths:
+              print("No YAML files found", file=sys.stderr)
+              sys.exit(1)
+          for p in paths:
+              with open(p, "r", encoding="utf-8") as f:
+                  docs = list(yaml.safe_load_all(f))
+              for i, doc in enumerate(docs):
+                  if doc is None:
+                      continue
+                  if not isinstance(doc, dict):
+                      print(f"{p}[{i}]: expected mapping", file=sys.stderr)
+                      sys.exit(1)
+                  if "kind" in doc:
+                      for key in ("apiVersion", "kind", "metadata"):
+                          if key not in doc:
+                              print(f"{p}[{i}]: missing {key}", file=sys.stderr)
+                              sys.exit(1)
+              print(f"OK: {p} ({len([d for d in docs if d])} doc(s))")
+          EOF
+      - name: Validate manifests with kubeconform
+        uses: docker://ghcr.io/yannh/kubeconform:v0.6.7
+        with:
+          args: -strict -summary -ignore-missing-schemas deploy/kind/manifests

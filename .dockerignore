@@ -1,0 +1,33 @@
+# Version control & CI
+.git
+.github
+.gitignore
+
+# Build outputs & binaries
+bin/
+*.exe
+*.test
+*.out
+
+# Environment & local secrets
+.env
+.env.*
+
+# Infrastructure, manifests, and Terraform caches (huge provider binaries)
+deploy/
+deploy/terraform/.terraform/
+*.tfstate
+*.tfstate.*
+
+# Load tests, docs, and integration tests (not needed in service binaries)
+loadtest/
+tests/
+*.md
+docker-compose.yml
+Makefile
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

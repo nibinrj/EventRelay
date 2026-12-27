@@ -1,0 +1,77 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: flyway-migrate
+  namespace: eventrelay
+  labels:
+    app: flyway-migrate
+spec:
+  backoffLimit: 5
+  template:
+    metadata:
+      labels:
+        app: flyway-migrate
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: flyway
+          image: flyway/flyway:10
+          args:
+            - -url=jdbc:postgresql://postgres:5432/$(POSTGRES_DB)
+            - -user=$(POSTGRES_USER)
+            - -password=$(POSTGRES_PASSWORD)
+            - -connectRetries=30
+            - -locations=filesystem:/flyway/sql
+            - migrate
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: eventrelay-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: eventrelay-config
+                  key: POSTGRES_DB
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: eventrelay-secrets
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: migrations
+              mountPath: /flyway/sql
+              readOnly: true
+      volumes:
+        - name: migrations
+          configMap:
+            name: flyway-migrations
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topic-init
+  namespace: eventrelay
+  labels:
+    app: kafka-topic-init
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: kafka-topic-init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kafka-init
+          image: apache/kafka:3.9.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 \
+                --create --if-not-exists \
+                --topic eventrelay.events \
+                --partitions 6 \
+                --replication-factor 1
